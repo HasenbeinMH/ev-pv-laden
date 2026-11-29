@@ -6,6 +6,10 @@ Ladeleistung haengt vom Treiber ab (ids: einphasig, A: fest dreiphasig).
 
 Regelentscheidungen (Wechsel von Freigabe oder Zustand) landen im Ereignisprotokoll.
 Der Verlauf der letzten Stunde liegt im Speicher (Diagramm in der Oberflaeche).
+
+"Laden bis" (Parameter ziel_soc) gilt in jedem Lademodus: ist der Ladestand des Autos
+erreicht, endet die Ladung (Zustand "fertig", Meldung "Ladestand erreicht"). Erst
+Abstecken oder ein neuer Start macht das Ziel wieder offen.
 """
 import logging
 import time
@@ -67,6 +71,10 @@ class Regelung:
         self.gestartet: bool = bool(betrieb.get("gestartet"))
         self.extern: bool = False
         self._steckt_letzt: bool | None = None
+        # "Laden bis" (ziel_soc) gilt in jedem Lademodus: ist der Ladestand erreicht, endet die
+        # Ladung. Selbsthaltend (der Sensor darf danach auch kleinere Werte melden) bis zum
+        # Abstecken oder zu einem neuen Start.
+        self.ziel_erreicht: bool = False
 
     def phasen_min_setzen(self, phasen: int) -> None:
         """Kleinste Ladeleistung nach Treiber: ids 1 Phase, A fest 3 Phasen."""
@@ -86,7 +94,11 @@ class Regelung:
             return []
         if self.param.modus == AUS:
             return ["Erst einen Lademodus wählen"]
-        self.gestartet, self.extern = True, False
+        soc = self.soc.soc(self.abbild.wert("goe_eto"))
+        if soc is not None and soc >= self.param.ziel_soc:
+            return [f"Ladestand {soc:.0f} % liegt schon bei „Laden bis“ {self.param.ziel_soc:.0f} % – "
+                    "„Laden bis“ höher setzen oder den Ladestand korrigieren"]
+        self.gestartet, self.extern, self.ziel_erreicht = True, False, False
         self._betrieb_sichern()
         db.ereignis("info", "betrieb", f"Laden gestartet: {MODI.get(self.param.modus)}")
         return []
@@ -171,6 +183,11 @@ class Regelung:
             self.extern = False
         if e.steckt is not None:
             self._steckt_letzt = e.steckt
+        # "Laden bis": gilt in jedem Lademodus; Abstecken macht das Ziel wieder offen
+        if e.steckt is False:
+            self.ziel_erreicht = False
+        elif soc is not None and soc >= p.ziel_soc:
+            self.ziel_erreicht = True
         self.nacht = self.tageslicht.zyklus(
             mono, pa.wert("pv_w", mono) if "pv_w" in pa.werte else None,
             p.ohne_pv_unter_w, p.ohne_pv_unter_s, p.ohne_pv_ueber_w, p.ohne_pv_ueber_s)
@@ -179,6 +196,13 @@ class Regelung:
             a = self.strategie.schritt(e, AUS)
             a.grund = ("Ladung über go-e-App – Add-on greift bis zum Abstecken nicht ein" if self.extern
                        else "Gestoppt – Modus und Einstellungen prüfen, dann Start")
+        elif self.ziel_erreicht:
+            # Ziel erreicht: keine Freigabe mehr, bis abgesteckt oder neu gestartet wird
+            self.plan, self.modus_wirksam = None, AUS
+            a = self.strategie.schritt(e, AUS)
+            a.zustand = "fertig"
+            a.grund = (f"Laden bis {p.ziel_soc:.0f} % erreicht"
+                       + (f" (Batterie-Auto {soc:.0f} %)" if soc is not None else ""))
         elif p.modus in (MIN_PV, NUR_PV) and self.nacht:
             # Schalter Nachtladen – an: voll aus dem Netz (wie Sofort); aus: Pause (wie Nur PV –
             # ohne Ueberschuss laedt nichts; morgens laufen Nur PV / Min + PV von selbst weiter)
@@ -231,6 +255,7 @@ class Regelung:
             "p_min": self.p_min, "p_max": self.p_max, "treiber": self.treiber,
             "trockenlauf": self.trockenlauf,
             "modus_wirksam": self.modus_wirksam,
+            "ziel_erreicht": self.ziel_erreicht,
             "zielzeit": self.zielzeit_status(),
             "ausgang": None if a is None else {
                 "freigabe": a.freigabe, "p_erlaubt": a.p_erlaubt, "p_roh": a.p_roh,
@@ -244,15 +269,26 @@ class Regelung:
         wert = mw.wert if mw else None
         return wert if isinstance(wert, (int, float)) and 0 < wert <= 100 else 100.0
 
+    def ziel_wirksam(self) -> tuple[float, str]:
+        """Wo endet die Ladung? Der kleinere Wert aus "Laden bis" und dem Ladelimit des Autos."""
+        limit = self.ladelimit()
+        if self.param.ziel_soc <= limit:
+            return self.param.ziel_soc, "laden_bis"
+        return limit, "limit"
+
     def zielzeit_status(self) -> dict:
         eto = self.abbild.wert("goe_eto")
         a = self.soc.anker
         limit = self.ladelimit()
-        rest = restladedauer_min(self.soc.soc(eto), limit, self.konfig.akku_kapazitaet_kwh,
+        ziel, ziel_quelle = self.ziel_wirksam()
+        rest = restladedauer_min(self.soc.soc(eto), ziel, self.konfig.akku_kapazitaet_kwh,
                                  self.konfig.ladewirkungsgrad, self.p_auto)
         return {
             "ladelimit": limit,
             "ladelimit_sensor": "auto_ladelimit" in self.abbild.werte,
+            "ziel": ziel,
+            "ziel_quelle": ziel_quelle,
+            "ziel_erreicht": self.ziel_erreicht,
             "restdauer_min": None if rest is None else round(rest),
             "soc": None if self.soc.soc(eto) is None else round(self.soc.soc(eto), 1),
             "soc_quelle": None if a is None else a.quelle,

@@ -206,6 +206,12 @@ def test_zielzeit_status_mit_ladelimit_des_autos(tmp_path, monkeypatch):
     st = r.zielzeit_status()
     assert st["ladelimit"] == 80.0 and st["ladelimit_sensor"]
     assert st["restdauer_min"] == 35
+    assert (st["ziel"], st["ziel_quelle"]) == (80.0, "laden_bis")       # "Laden bis" 80 % = Limit
+    r.parameter_setzen({"ziel_soc": 90})                    # ueber dem Limit: Auto hoert vorher auf
+    assert r.ziel_wirksam() == (80.0, "limit")
+    assert r.zielzeit_status()["restdauer_min"] == 35        # Restdauer bis zum kleineren Wert
+    r.parameter_setzen({"ziel_soc": 75})                    # darunter: das Add-on beendet
+    assert r.ziel_wirksam() == (75.0, "laden_bis")
     r.abbild.aktualisieren("number.ev3_ac_ladelimit", z("unavailable"), 1.0)
     assert r.ladelimit() == 100.0                                       # unbekannt: Auto laedt bis voll
 

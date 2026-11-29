@@ -8,9 +8,22 @@ Pflege bei einer neuen Version (wie beim EV Tracker):
   3. CHANGELOG.md (Update-Dialog des Add-on-Stores) passend ergaenzen
 """
 
-VERSION = "0.18.3"
+VERSION = "0.19.0"
 
 CHANGELOG = [
+    {
+        "version": "0.19.0",
+        "datum": "2026-11-29",
+        "titel": "\"Laden bis\" gilt in jedem Lademodus",
+        "aenderungen": [
+            "\"Laden bis\" (Ladestand des Autos) wirkt jetzt in jedem Lademodus, nicht mehr nur in der Zielzeit: ist der Ladestand erreicht, endet die Ladung (Zustand \"fertig\", keine Freigabe mehr)",
+            "Erst Abstecken oder ein neuer Start macht das Ziel wieder offen; ein Sensor, der danach kleinere Werte meldet, startet die Ladung nicht erneut",
+            "Start wird abgelehnt, solange der Ladestand schon ueber \"Laden bis\" liegt - mit Hinweis, das Ziel hoeher zu setzen oder den Ladestand zu korrigieren",
+            "Meldung \"Ladestand erreicht\" (event.ev_pv_laden_ladung) kommt jetzt in jedem Lademodus, nicht nur bei der Zielzeit",
+            "Oberflaeche: \"Laden bis\" steht in der Dashboard-Karte bei jedem Modus und im Reiter Laden ueber dem Stellglied; die Marke im Ladebalken gilt fuer jeden Modus",
+            "Restladedauer rechnet bis zum kleineren Wert aus \"Laden bis\" und dem Ladelimit des Autos",
+        ],
+    },
     {
         "version": "0.18.3",
         "datum": "2026-11-10",

@@ -138,7 +138,9 @@ Start erst ab 3 × 6 A = 4,1 kW, Stopp unter 3,8 kW (gleiche Hysterese wie einge
    - [ ] vorher: „nur PV bis HH:MM“, danach: Netzladen mit voller Leistung (Sofort)
    - [ ] SoC steigt mit dem Wallbox-Zähler (Vergleich mit der Anzeige im Auto: ____ %
          bei Add-on ____ % → Ladewirkungsgrad ggf. anpassen)
-2. Ziel erreicht → [ ] weiter wie Nur PV. Abstecken → [ ] SoC verfällt.
+2. Ziel erreicht → [ ] Ladung endet („fertig“, Meldung „Ladestand erreicht“); ein neuer Start
+   wird abgelehnt, solange der Ladestand über „Laden bis“ liegt. Abstecken → [ ] SoC verfällt.
+   „Laden bis“ gilt auch in Nur PV, Min + PV und Sofort → [ ] dort ebenfalls geprüft.
 3. **Hausakku beobachten:** Bei Netzladen deckt der SolarEdge-Akku den Bezug mit – er
    entlädt sich ins Auto (bis zu seiner Maximalleistung). [x] Wie viel? **5 kW** (Grenze des
    Speichers, 2026-10-24 beim Sofort-Laden). Nicht gewollt → Entladesperre

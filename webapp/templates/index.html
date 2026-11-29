@@ -114,6 +114,10 @@
       <div class="block-kopf"><i data-icon="plug"></i><h2>Lademodus</h2>
         <span class="unter" id="treiber"></span></div>
       <div id="modi" class="pillen"></div>
+      <div class="treiber-zeile"><span class="klein">Laden bis</span>
+        <span class="md-feld"><span class="md-eingabe"><input type="number" min="10" max="100" step="5" id="ziel-soc">
+          <span class="einheit">%</span></span></span>
+        <span class="klein" id="ziel-soc-info"></span></div>
       <div class="treiber-zeile"><span class="klein">Stellglied</span><div id="treiber-wahl" class="pillen"></div>
         <span class="klein" id="treiber-info"></span></div>
     </div>
@@ -126,7 +130,6 @@
           <div class="unter" id="zz-soc-quelle"></div></div>
         <label>Batterie-Auto jetzt (%)<span class="zz-eingabe"><input type="number" min="0" max="100" step="1" id="zz-soc-neu">
           <button type="button" id="zz-soc-setzen">übernehmen</button></span></label>
-        <label>Laden bis (%)<input type="number" min="10" max="100" step="5" id="zz-ziel"></label>
         <label>Abfahrt<input type="time" id="zz-abfahrt"></label>
         <label>Puffer (min)<input type="number" min="0" max="600" step="5" id="zz-puffer"></label>
         <div class="zz-aktion"><button type="button" class="primaer" id="zz-speichern">Speichern</button>

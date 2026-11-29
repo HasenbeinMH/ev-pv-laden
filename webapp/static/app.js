@@ -238,10 +238,12 @@ function kpiSetzen(pv, haus, akku, soc, auto, phasen, w) {
 
 let laufendeLadung = null, letzteRegelung = null;
 // Einstellungen je Lademodus in der Dashboard-Karte: [Parameter, Text, Einheit, Schritt]
+// „Laden bis“ gilt in jedem Lademodus – dort steht es zuerst
 const MODUS_PARAMETER = {
-  nur_pv: [["start_w", "Start ab", "W", 100], ["stopp_w", "Stopp unter", "W", 100],
-           ["akku_soc_schwelle", "Hausakku zuerst bis", "%", 5]],
-  min_pv: [["akku_soc_schwelle", "Hausakku zuerst bis", "%", 5]],
+  nur_pv: [["ziel_soc", "Laden bis", "%", 5], ["start_w", "Start ab", "W", 100],
+           ["stopp_w", "Stopp unter", "W", 100], ["akku_soc_schwelle", "Hausakku zuerst bis", "%", 5]],
+  min_pv: [["ziel_soc", "Laden bis", "%", 5], ["akku_soc_schwelle", "Hausakku zuerst bis", "%", 5]],
+  sofort: [["ziel_soc", "Laden bis", "%", 5]],
   zielzeit: [["ziel_soc", "Laden bis", "%", 5], ["abfahrt", "Abfahrt", "Uhr"], ["puffer_min", "Puffer", "min", 5]],
 };
 let mdModus = null;
@@ -287,8 +289,8 @@ function autoKarte() {
   const z = r.zielzeit || {}, a = r.ausgang || {}, soc = z.soc;
   $("ac-soc").textContent = soc === null || soc === undefined ? "–" : zahl(soc);
   $("ac-fuell").style.width = (soc || 0) + "%";
-  const ziel = $("ac-ziel");
-  ziel.style.display = r.modus === "zielzeit" ? "block" : "none";
+  const ziel = $("ac-ziel");            // Marke „Laden bis“ – gilt in jedem Lademodus
+  ziel.style.display = r.modus === "aus" ? "none" : "block";
   ziel.style.left = `calc(${r.parameter.ziel_soc}% - 1px)`;
   $("ac-steckt").textContent = w.auto_steckt === true ? "angesteckt" : w.auto_steckt === false ? "nicht angesteckt" : "";
   $("ac-leistung").textContent = watt(w.auto_w);
@@ -306,8 +308,9 @@ function autoKarte() {
 
   // Zielzeit-Plan bzw. Herkunft des SoC
   const p = z.plan, zeilen = [];
-  if (z.restdauer_min !== null && z.restdauer_min !== undefined) {   // nur waehrend der Ladung
-    const bis = `${zahl(z.ladelimit)} %${z.ladelimit_sensor ? " (Ladelimit Auto)" : ""}`;
+  if (z.ziel_erreicht) zeilen.push(`<b>Laden bis ${zahl(r.parameter.ziel_soc)} % erreicht – fertig</b>`);
+  else if (z.restdauer_min !== null && z.restdauer_min !== undefined) {   // nur waehrend der Ladung
+    const bis = `${zahl(z.ziel)} %${z.ziel_quelle === "limit" ? " (Ladelimit Auto)" : " („Laden bis“)"}`;
     zeilen.push(z.restdauer_min > 0 ? `<b>bis ${bis} ≈ ${dauerText(z.restdauer_min)}</b>` : `<b>${bis} erreicht</b>`);
   }
   if (r.modus === "zielzeit" && p) {
@@ -334,6 +337,7 @@ function startKnoepfe(r) {
     k.disabled = r.extern || (!r.gestartet && kein);
   }
   $("md-start-info").textContent = r.extern ? "Ladung über die go-e-App – bis zum Abstecken keine Eingriffe"
+    : r.gestartet && r.ziel_erreicht ? `fertig: Laden bis ${zahl(r.parameter.ziel_soc)} % erreicht`
     : r.gestartet ? `läuft: ${r.modi[r.modus]} · zum Ändern erst Stopp`
     : kein ? "Lademodus wählen, dann Start" : "Einstellungen prüfen, dann Start";
 }
@@ -507,7 +511,8 @@ function diagnose(s) {
 }
 
 // ── Regelung ────────────────────────────────────────────────────────────────
-const ZUSTAND = {bereit: "bereit", startet: "Start läuft", laedt: "lädt", stoppt: "Stopp läuft", pause: "Pause"};
+const ZUSTAND = {bereit: "bereit", startet: "Start läuft", laedt: "lädt", stoppt: "Stopp läuft",
+                 pause: "Pause", fertig: "fertig"};
 const PARAM = [
   ["akku_soc_schwelle", "Akku-SoC-Schwelle (%) – darunter lädt der Hausakku zuerst"],
   ["akku_unterstuetzung_w", "Akku darf Auto unterstützen mit max. (W)"],
@@ -536,6 +541,26 @@ $("param-speichern").onclick = () => {
     daten[e.name] = e.tagName === "SELECT" ? e.value : Number(e.value);
   });
   parameterSenden(daten);
+};
+
+// ── „Laden bis“ (gilt in jedem Lademodus) ───────────────────────────────────
+let zielSocMeldung = "";
+function zielSocZeigen(r) {
+  const i = $("ziel-soc"), z = r.zielzeit || {}, info = $("ziel-soc-info");
+  if (document.activeElement !== i) i.value = r.parameter.ziel_soc;
+  i.disabled = r.gestartet || r.extern;
+  info.className = "klein" + (zielSocMeldung ? " schlecht" : "");
+  info.textContent = zielSocMeldung || (z.ziel_erreicht ? "erreicht – Ladung beendet"
+    : z.ziel_quelle === "limit" ? `Ladelimit des Autos (${zahl(z.ladelimit)} %) liegt darunter – dort ist Schluss`
+    : r.gestartet ? "zum Ändern erst Stopp" : "Ladung endet bei diesem Ladestand");
+}
+$("ziel-soc").onchange = async () => {
+  const r = await fetch("api/parameter", {method: "POST", headers: {"Content-Type": "application/json"},
+                                          body: JSON.stringify({ziel_soc: Number($("ziel-soc").value)})});
+  const j = await r.json();
+  zielSocMeldung = j.ok ? "" : j.fehler.join("; ");
+  if (!j.ok) setTimeout(() => { zielSocMeldung = ""; }, 6000);
+  regelung();
 };
 
 // ── Zielzeit ────────────────────────────────────────────────────────────────
@@ -569,7 +594,7 @@ function zielzeitZeigen(r) {
   $("zz-status").textContent = r.modus === "zielzeit"
     ? (plan && plan.sofort ? "aktiv – lädt mit Netz" : "aktiv") : "Modus „Zielzeit“ wählen, um sie zu nutzen";
   if (!zzGeladen) {
-    $("zz-ziel").value = p.ziel_soc; $("zz-abfahrt").value = p.abfahrt; $("zz-puffer").value = p.puffer_min;
+    $("zz-abfahrt").value = p.abfahrt; $("zz-puffer").value = p.puffer_min;
     zzGeladen = true;
   }
   const teile = [];
@@ -596,8 +621,7 @@ $("zz-soc-setzen").onclick = async () => {
 };
 $("zz-speichern").onclick = async () => {
   const r = await fetch("api/parameter", {method: "POST", headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({ziel_soc: Number($("zz-ziel").value), abfahrt: $("zz-abfahrt").value,
-                          puffer_min: Number($("zz-puffer").value)})});
+    body: JSON.stringify({abfahrt: $("zz-abfahrt").value, puffer_min: Number($("zz-puffer").value)})});
   const j = await r.json();
   $("zz-meldung").textContent = j.ok ? "gespeichert" : j.fehler.join("; ");
   $("zz-meldung").className = j.ok ? "ok" : "schlecht";
@@ -641,6 +665,7 @@ async function regelung() {
     $("treiber-wahl").innerHTML = Object.entries(r.treiber_wahl).map(([k, n]) =>
       `<button type="button" data-treiber="${k}" class="${k === gewaehlt ? "aktiv" : ""}">${esc(n)}</button>`).join("");
     document.querySelectorAll("#treiber-wahl button").forEach(b => { b.onclick = () => parameterSenden({treiber: b.dataset.treiber}); });
+    zielSocZeigen(r);
     const aktivA = r.treiber.startsWith("A");
     $("treiber-info").textContent = (aktivA !== (gewaehlt === "a") ? "Wechsel folgt, sobald nicht geladen wird · " : "")
       + `Start ab ${zahl(Math.round(r.start_wirksam))} W, Stopp unter ${zahl(Math.round(r.stopp_wirksam))} W`;
@@ -653,8 +678,10 @@ async function regelung() {
     if (r.zielzeit) zielzeitZeigen(r);
     const a = r.ausgang;
     if (a) {
-      $("k-entscheidung").innerHTML = a.freigabe ? '<span class="ok">Laden</span>' : '<span>Nicht laden</span>';
-      $("k-entscheidung-box").style.setProperty("--c", a.freigabe ? "var(--ok)" : a.zustand === "pause" ? "var(--warnung)" : "var(--text-3)");
+      $("k-entscheidung").innerHTML = a.freigabe ? '<span class="ok">Laden</span>'
+        : a.zustand === "fertig" ? '<span class="ok">Fertig</span>' : '<span>Nicht laden</span>';
+      $("k-entscheidung-box").style.setProperty("--c", a.freigabe || a.zustand === "fertig" ? "var(--ok)"
+        : a.zustand === "pause" ? "var(--warnung)" : "var(--text-3)");
       $("k-grund").textContent = a.grund;
       $("k-erlaubt").innerHTML = wattHtml(a.p_erlaubt);
       $("k-virtuell").textContent = r.treiber.startsWith("A") ? "Treiber A stellt den Strom direkt"

@@ -9,7 +9,7 @@ from konfig import Konfig
 from laufzeit import Laufzeit
 from prozessabbild import Prozessabbild
 from regelung import Regelung
-from strategie import AUS, NUR_PV, SOFORT
+from strategie import AUS, MIN_PV, NUR_PV, SOFORT, ZIELZEIT
 
 K = Konfig(goe_seriennummer="325656")
 
@@ -74,6 +74,49 @@ def test_zustand_ueberlebt_neustart(reg):
 def test_ha_schalter():
     assert mqtt_ha.befehl_uebersetzen("laden", "ON") == ("laden", True)
     assert mqtt_ha.befehl_uebersetzen("laden", "OFF") == ("laden", False)
+
+
+# --- "Laden bis" (ziel_soc) in jedem Lademodus -----------------------------------------------
+
+@pytest.mark.parametrize("modus", [NUR_PV, MIN_PV, SOFORT, ZIELZEIT])
+def test_laden_bis_beendet_ladung_in_jedem_modus(reg, modus):
+    reg.parameter_setzen({"modus": modus, "ziel_soc": 80})
+    reg.auto_soc_setzen(70)
+    assert reg.starten() == []
+    a = reg.zyklus(1.0)
+    assert not reg.ziel_erreicht and a.zustand != "fertig"
+    reg.auto_soc_setzen(85)                                   # Ziel erreicht
+    a = reg.zyklus(2.0)
+    assert reg.ziel_erreicht and reg.modus_wirksam == AUS
+    assert not a.freigabe and a.p_erlaubt == 0.0 and a.zustand == "fertig"
+    assert "Laden bis 80 % erreicht" in a.grund
+    assert reg.gestartet                                      # Stopp bleibt dem Betreiber
+
+
+def test_laden_bis_haelt_bis_abstecken(reg):
+    reg.parameter_setzen({"modus": SOFORT, "ziel_soc": 80})
+    reg.auto_soc_setzen(85)
+    reg.gestartet = True                                      # Start waere abgelehnt
+    reg.zyklus(1.0)
+    assert reg.ziel_erreicht
+    reg.auto_soc_setzen(70)                                   # Sensor meldet wieder weniger
+    assert not reg.zyklus(2.0).freigabe and reg.ziel_erreicht
+    stecken(reg, False, 3.0)
+    reg.zyklus(3.0)
+    assert not reg.ziel_erreicht                              # Abstecken macht das Ziel wieder offen
+
+
+def test_start_abgelehnt_wenn_laden_bis_schon_erreicht(reg):
+    reg.parameter_setzen({"modus": NUR_PV, "ziel_soc": 80})
+    reg.auto_soc_setzen(85)
+    assert reg.starten() and not reg.gestartet
+    reg.parameter_setzen({"ziel_soc": 90})                    # Ziel hoeher: Start geht
+    assert reg.starten() == [] and reg.gestartet
+
+
+def test_ziel_wirksam_ohne_ladelimit_sensor(reg):
+    reg.parameter_setzen({"ziel_soc": 90})
+    assert reg.ziel_wirksam() == (90.0, "laden_bis")          # kein Sensor: Limit 100 %
 
 
 # --- Ladung von aussen (go-e-App) -----------------------------------------------------------

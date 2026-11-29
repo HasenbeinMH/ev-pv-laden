@@ -11,7 +11,7 @@ fertig:        Fahrzeugstatus wechselt auf "Abgeschlossen" (complete), nachdem i
                gesehen 24.10.2026). Dann ist die Freigabe schon weg, bevor der Status
                wechselt. Gezaehlt wird nur der Wechsel: steht der Status nach einer Pause
                schon auf "Abgeschlossen" und kommt die Freigabe danach, ist das Auto nicht voll.
-ziel_erreicht: Zielzeit meldet Ziel-SoC erreicht
+ziel_erreicht: "Laden bis" (ziel_soc) erreicht – gilt in jedem Lademodus (regelung.py)
 """
 LADE_SCHWELLE_W = 100.0
 # Fahrzeugstatus (sensor.goe_..._car_value), deutsch und englisch

@@ -324,9 +324,8 @@ class Laufzeit:
         return a.freigabe
 
     def _meldungen(self, werte: dict, freigabe: bool) -> None:
-        plan = self.regelung.plan
         for art in self.fertig.zyklus(werte.get("auto_steckt"), werte.get("auto_w"),
-                                      werte.get("auto_status"), freigabe, bool(plan and plan.erreicht)):
+                                      werte.get("auto_status"), freigabe, self.regelung.ziel_erreicht):
             daten = self._ladung_zusammenfassung()
             text = {"fertig": "Auto fertig geladen", "ziel_erreicht": "Ladestand erreicht"}[art]
             db.ereignis("info", "meldung", f"{text}: {daten}")

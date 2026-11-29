@@ -3,6 +3,16 @@
 Alle nennenswerten Aenderungen des Add-ons EV PV-Laden.
 Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
+## [0.19.0] - 2026-11-29
+
+„Laden bis“ gilt in jedem Lademodus.
+
+- **„Laden bis“ in jedem Modus:** Der Ladestand, bis zu dem geladen wird, wirkte bisher nur im Modus „Zielzeit“. Jetzt gilt er auch in Nur PV, Min + PV und Sofort: Ist er erreicht, endet die Ladung („fertig“, keine Freigabe mehr). Erst Abstecken oder ein neuer Start macht das Ziel wieder offen
+- **Start abgelehnt, wenn das Ziel schon erreicht ist:** mit Hinweis, „Laden bis“ höher zu setzen oder den Ladestand zu korrigieren
+- **Meldung „Ladestand erreicht“** (event.ev_pv_laden_ladung) kommt jetzt in jedem Lademodus – die Telegram-Automation aus `docs/automationen.yaml` bleibt unverändert
+- **Oberfläche:** „Laden bis“ steht in der Dashboard-Karte bei jedem Lademodus und im Reiter „Laden“ über dem Stellglied; die Marke im Ladebalken des Autos gilt jetzt für jeden Modus
+- **Restladedauer** rechnet bis zum kleineren Wert aus „Laden bis“ und dem Ladelimit des Autos
+
 ## [0.18.3] - 2026-11-10
 
 Oberfläche pausiert im Hintergrund, Obergrenzen für Abhängigkeiten. Am Regelverhalten ändert sich nichts.

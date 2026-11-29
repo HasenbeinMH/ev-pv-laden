@@ -15,7 +15,8 @@ Interne Konvention: Netz Bezug +, Akku Entladung +.
 2. Glaettung PT1 (Zeitkonstante tau).
 3. Start/Stopp mit Hysterese, Verzoegerungen, Mindestladedauer und Mindestpause.
 4. Modi: Aus, Nur PV, Min + PV, Sofort; Zielzeit plant zielzeit.py und ruft die Strategie
-   mit dem wirksamen Modus (Nur PV bzw. Sofort) auf.
+   mit dem wirksamen Modus (Nur PV bzw. Sofort) auf. "Laden bis" (ziel_soc) gilt in jedem
+   Modus: ist der Ladestand erreicht, ruft regelung.py die Strategie mit "Aus" auf.
 5. Sicherheit: Messwert ungueltig/veraltet -> kein Ueberschuss, Stopp ohne Verzoegerung
    (Min + PV: Mindestleistung). Grenzen: P_erlaubt nie ueber P_max.
 """
@@ -53,8 +54,9 @@ class Parameter:
     treiber: str = "ids"                # Stellglied: "ids" (go-e regelt) oder "a" (Add-on stellt amp)
     wiederanlauf: str = "fup_dann_a"    # Massnahme, wenn die Ladung nach einer Pause nicht anlaeuft
     wiederanlauf_s: float = 300.0       # ... nach so langer Freigabe ohne Ladung
-    ziel_soc: float = 80.0              # Zielzeit: Ziel-SoC des Autos (%) ...
-    abfahrt: str = "07:00"              # ... zur naechsten Abfahrt um diese Uhrzeit
+    ziel_soc: float = 80.0              # "Laden bis": Ladestand des Autos (%), bei dem die
+                                        # Ladung endet – gilt in jedem Lademodus (regelung.py)
+    abfahrt: str = "07:00"              # Zielzeit: naechste Abfahrt um diese Uhrzeit ...
     puffer_min: float = 30.0            # ... mit so viel Reserve vor der Abfahrt
     ohne_pv: str = "pause"              # Nachtladen: ohne PV voll aus dem Netz ("voll") oder Pause
     ohne_pv_unter_w: float = 50.0       # "keine PV": PV unter ... W ...
