@@ -90,7 +90,10 @@ def test_laden_bis_beendet_ladung_in_jedem_modus(reg, modus):
     assert reg.ziel_erreicht and reg.modus_wirksam == AUS
     assert not a.freigabe and a.p_erlaubt == 0.0 and a.zustand == "fertig"
     assert "Laden bis 80 % erreicht" in a.grund
-    assert reg.gestartet                                      # Stopp bleibt dem Betreiber
+    assert not reg.gestartet                                  # Add-on schaltet selbst auf Stopp
+    assert not reg.zyklus(3.0).freigabe and reg.ziel_erreicht  # bleibt fertig, bis abgesteckt
+    assert reg.starten()                                      # Start abgelehnt: Ziel schon erreicht
+    assert Regelung(K, Prozessabbild(K)).gestartet is False   # Stopp ist gespeichert
 
 
 def test_laden_bis_haelt_bis_abstecken(reg):
@@ -98,7 +101,7 @@ def test_laden_bis_haelt_bis_abstecken(reg):
     reg.auto_soc_setzen(85)
     reg.gestartet = True                                      # Start waere abgelehnt
     reg.zyklus(1.0)
-    assert reg.ziel_erreicht
+    assert reg.ziel_erreicht and not reg.gestartet
     reg.auto_soc_setzen(70)                                   # Sensor meldet wieder weniger
     assert not reg.zyklus(2.0).freigabe and reg.ziel_erreicht
     stecken(reg, False, 3.0)

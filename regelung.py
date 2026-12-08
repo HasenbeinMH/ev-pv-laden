@@ -8,8 +8,9 @@ Regelentscheidungen (Wechsel von Freigabe oder Zustand) landen im Ereignisprotok
 Der Verlauf der letzten Stunde liegt im Speicher (Diagramm in der Oberflaeche).
 
 "Laden bis" (Parameter ziel_soc) gilt in jedem Lademodus: ist der Ladestand des Autos
-erreicht, endet die Ladung (Zustand "fertig", Meldung "Ladestand erreicht"). Erst
-Abstecken oder ein neuer Start macht das Ziel wieder offen.
+erreicht, endet die Ladung (Zustand "fertig", Meldung "Ladestand erreicht") und das
+Add-on schaltet selbst auf Stopp. Erst Abstecken oder ein neuer Start macht das Ziel
+wieder offen.
 """
 import logging
 import time
@@ -188,21 +189,27 @@ class Regelung:
             self.ziel_erreicht = False
         elif soc is not None and soc >= p.ziel_soc:
             self.ziel_erreicht = True
+        # Ziel erreicht: das Add-on schaltet selbst auf Stopp (wie Abstecken)
+        if self.ziel_erreicht and self.gestartet and not self.extern:
+            self.stoppen(f"Laden bis {p.ziel_soc:.0f} % erreicht")
         self.nacht = self.tageslicht.zyklus(
             mono, pa.wert("pv_w", mono) if "pv_w" in pa.werte else None,
             p.ohne_pv_unter_w, p.ohne_pv_unter_s, p.ohne_pv_ueber_w, p.ohne_pv_ueber_s)
-        if not self.gestartet or self.extern:
+        if self.extern:
             self.plan, self.modus_wirksam = None, AUS
             a = self.strategie.schritt(e, AUS)
-            a.grund = ("Ladung über go-e-App – Add-on greift bis zum Abstecken nicht ein" if self.extern
-                       else "Gestoppt – Modus und Einstellungen prüfen, dann Start")
+            a.grund = "Ladung über go-e-App – Add-on greift bis zum Abstecken nicht ein"
         elif self.ziel_erreicht:
-            # Ziel erreicht: keine Freigabe mehr, bis abgesteckt oder neu gestartet wird
+            # Ziel erreicht (gestoppt): keine Freigabe mehr, bis abgesteckt oder neu gestartet wird
             self.plan, self.modus_wirksam = None, AUS
             a = self.strategie.schritt(e, AUS)
             a.zustand = "fertig"
-            a.grund = (f"Laden bis {p.ziel_soc:.0f} % erreicht"
+            a.grund = (f"Laden bis {p.ziel_soc:.0f} % erreicht – gestoppt"
                        + (f" (Batterie-Auto {soc:.0f} %)" if soc is not None else ""))
+        elif not self.gestartet:
+            self.plan, self.modus_wirksam = None, AUS
+            a = self.strategie.schritt(e, AUS)
+            a.grund = "Gestoppt – Modus und Einstellungen prüfen, dann Start"
         elif p.modus in (MIN_PV, NUR_PV) and self.nacht:
             # Schalter Nachtladen – an: voll aus dem Netz (wie Sofort); aus: Pause (wie Nur PV –
             # ohne Ueberschuss laedt nichts; morgens laufen Nur PV / Min + PV von selbst weiter)

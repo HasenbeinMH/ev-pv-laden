@@ -279,7 +279,7 @@ class Laufzeit:
             self._verbunden_seit = mono
         r = self.regelung
         auto_w = werte.get("auto_w")
-        if (not r.gestartet and not r.extern and auto_w is not None and auto_w > EXTERN_LAEDT_W
+        if (not r.gestartet and not r.extern and not r.ziel_erreicht and auto_w is not None and auto_w > EXTERN_LAEDT_W
                 and mono - self._verbunden_seit < EXTERN_FENSTER_S):
             r.extern_erkannt()
             self.erfassung.senden_noetig = True

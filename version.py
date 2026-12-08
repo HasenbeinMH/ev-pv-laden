@@ -8,9 +8,19 @@ Pflege bei einer neuen Version (wie beim EV Tracker):
   3. CHANGELOG.md (Update-Dialog des Add-on-Stores) passend ergaenzen
 """
 
-VERSION = "0.19.0"
+VERSION = "0.19.1"
 
 CHANGELOG = [
+    {
+        "version": "0.19.1",
+        "datum": "2026-12-08",
+        "titel": "\"Laden bis\" erreicht schaltet auf Stopp",
+        "aenderungen": [
+            "Ist \"Laden bis\" erreicht, schaltet das Add-on jetzt selbst auf Stopp (Schalter \"Laden gestartet\" geht aus) - bisher blieb es gestartet und nur die Freigabe war weg",
+            "Anzeige bleibt \"fertig: Laden bis ... erreicht - gestoppt\" bis zum Abstecken; ein neuer Start wird abgelehnt, solange der Ladestand darueber liegt",
+            "Nach dem Stopp durch \"Laden bis\" wird eine nachlaufende Leistung nicht als Ladung ueber die go-e-App gedeutet",
+        ],
+    },
     {
         "version": "0.19.0",
         "datum": "2026-11-29",

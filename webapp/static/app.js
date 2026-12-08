@@ -337,7 +337,7 @@ function startKnoepfe(r) {
     k.disabled = r.extern || (!r.gestartet && kein);
   }
   $("md-start-info").textContent = r.extern ? "Ladung über die go-e-App – bis zum Abstecken keine Eingriffe"
-    : r.gestartet && r.ziel_erreicht ? `fertig: Laden bis ${zahl(r.parameter.ziel_soc)} % erreicht`
+    : r.ziel_erreicht ? `fertig: Laden bis ${zahl(r.parameter.ziel_soc)} % erreicht – gestoppt`
     : r.gestartet ? `läuft: ${r.modi[r.modus]} · zum Ändern erst Stopp`
     : kein ? "Lademodus wählen, dann Start" : "Einstellungen prüfen, dann Start";
 }

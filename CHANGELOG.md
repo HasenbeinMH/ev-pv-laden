@@ -3,6 +3,14 @@
 Alle nennenswerten Aenderungen des Add-ons EV PV-Laden.
 Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
+## [0.19.1] - 2026-12-08
+
+„Laden bis“ erreicht schaltet auf Stopp.
+
+- **Stopp nach „Laden bis“:** Ist der Ladestand erreicht, schaltet das Add-on jetzt selbst auf Stopp (Schalter „Laden gestartet“ geht aus). Bisher blieb es gestartet, nur die Freigabe war weg
+- **Anzeige:** „fertig: Laden bis … erreicht – gestoppt“ bis zum Abstecken; ein neuer Start wird abgelehnt, solange der Ladestand darüber liegt
+- Nachlaufende Leistung direkt nach diesem Stopp wird nicht als Ladung über die go-e-App gedeutet
+
 ## [0.19.0] - 2026-11-29
 
 „Laden bis“ gilt in jedem Lademodus.
